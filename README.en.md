@@ -1,18 +1,43 @@
-# 话术合规
+# Script Compliance (话术合规)
 
-生成+合规双用. This repository is an independent task tool for the "电商/零售" domain, not a generic chat wrapper.
+Generate and check in one tool: every live-commerce line is scanned against a six-family
+blacklist, deterministic facts fix hit positions, severity and disposition, and the runtime model
+rewrites only inside that evidence. The rewritten draft is rescanned by the same rules to produce an
+original-versus-compliant comparison sheet.
+
+This repository is an independent project in batch `next40-20261210`, not a generic chat wrapper.
 
 ## Stage
 
-Stage A: original repository skeleton. The runtime model path is not implemented yet. The CLI and Web entry points currently validate input, summarize deterministic facts, and emit a `model_pending` draft only. Stage B will add the real model call, confirmation, persistence, and export.
+Stage B is complete: blacklist facts, rewrite-required and delete-required decisions, runtime model
+call, 18 gate checks across seven families, SQLite persistence, confirmation with digest check, a
+CLI/Web workbench and same-SHA synthetic HTTP evidence. Real-model rewrite quality is not claimed.
 
 ## Core model task
 
-> 依据命中证据改写违规话术并经规则复核
+> Rewrite violating lines from the hit evidence and pass rule re-review.
 
-Formal artifact: 原句与合规改写对照稿
+Formal artifact: original-versus-compliant comparison sheet.
 
-The model performs semantic judgement, evidence selection, attribution, routing, or generation. Amounts, ratios, thresholds, and eligibility are computed by code first and cannot be rewritten by the model. Missing model configuration, timeouts, invalid output, and unknown references keep an explicit failure state; they never fabricate success.
+## Deterministic facts
+
+| Rule | Category | Severity | Disposition | Reference |
+| --- | --- | --- | --- | --- |
+| RX-EXTREME | Extreme wording | High | Rewrite | Advertising Law art. 9 |
+| RX-MEDICAL | Medical claim | Blocked | Rewrite | Advertising Law art. 17 |
+| RX-ABSOLUTE | Absolute promise | High | Rewrite | Advertising Law art. 28 |
+| RX-PRICE | Price misleading | High | Rewrite | Pricing Law art. 14 |
+| RX-PRIVATE | Off-platform trade | Blocked | Delete | Platform live rules 5.3 |
+| RX-DISPARAGE | Disparaging rivals | High | Rewrite | Anti-unfair-competition Law art. 8 |
+
+Scanning is NFKC + lowercase, longest match first, non-overlapping, with hit ids `H-line-index`.
+Sample: 12 lines, 14 hits, 9 violating lines (8 rewrite, 1 delete), 3 blocked, compliance rate 25%.
+
+## Gates (18 checks)
+
+Structure, coverage of lines/rewrites/checklist, program consistency, evidence traceability,
+number retention (prices and specs must survive), rewrite rescan with zero hits, and blocking of
+review-evasion advice or false platform endorsement.
 
 ## Quick start
 
@@ -21,9 +46,11 @@ python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
 python -m script_compliance intake --input examples/script-compliance-case.json --out draft.json
+export LLM_BASE_URL=http://127.0.0.1:8000/v1 LLM_MODEL=your-model
+python -m script_compliance run --input examples/script-compliance-case.json
 uvicorn script_compliance.iface.web:app --reload
 ```
 
 ## Author
 
-Luo Zhizhi · GitHub @wushiyi105-jpg · 15071889700
+罗之之 · GitHub @wushiyi105-jpg · 15071889700

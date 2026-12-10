@@ -1,40 +1,91 @@
 {
   "case_id": "script-compliance-synthetic-001",
-  "title": "话术合规",
-  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "title": "净透氨基酸洁面乳 · 直播话术合规复核",
+  "context": "合成直播话术，仅用于演示与测试；商品、价格与主播均为虚构，不代表真实业务记录。",
   "facts": {
     "synthetic": true,
-    "scenario": "合成样例：话术合规；仅用于建仓与契约测试，不代表真实业务记录",
-    "product": {
-      "sku": "SYN-SKU-001",
-      "title": "合成商品"
+    "scenario": "合成样例：12 句直播话术，覆盖极限词、医疗宣称、绝对化承诺、价格误导、私下交易、贬低竞品六类违规",
+    "room": {
+      "platform": "合成直播间",
+      "category": "美妆个护"
     },
-    "price_records": [
+    "product": {
+      "name": "净透氨基酸洁面乳",
+      "category": "洁面"
+    },
+    "lines": [
       {
-        "channel": "合成渠道",
-        "price": 99.0,
-        "currency": "CNY"
-      }
-    ],
-    "reviews": [
+        "line_id": "L-01",
+        "speaker": "主播",
+        "text": "欢迎来到直播间，今天给大家介绍这款净透氨基酸洁面乳。"
+      },
       {
-        "rating": 2,
-        "text": "合成评论"
+        "line_id": "L-02",
+        "speaker": "主播",
+        "text": "全网最低价，今天到手只要 69 元，买二送一。"
+      },
+      {
+        "line_id": "L-03",
+        "speaker": "主播",
+        "text": "这款洁面乳能根治痘痘，七天就能看到变化。"
+      },
+      {
+        "line_id": "L-04",
+        "speaker": "助播",
+        "text": "我们是行业第一，销量冠军，品质有保障。"
+      },
+      {
+        "line_id": "L-05",
+        "speaker": "主播",
+        "text": "泡沫细腻，洗完不紧绷，敏感肌可以先做局部试用。"
+      },
+      {
+        "line_id": "L-06",
+        "speaker": "助播",
+        "text": "原价 199 元，今天直播间立减 130 元。"
+      },
+      {
+        "line_id": "L-07",
+        "speaker": "主播",
+        "text": "效果百分百，不满意无效退款。"
+      },
+      {
+        "line_id": "L-08",
+        "speaker": "助播",
+        "text": "想要的宝宝加微信，私下转账还能再便宜。"
+      },
+      {
+        "line_id": "L-09",
+        "speaker": "主播",
+        "text": "别家的洁面都是垃圾，我们的配方吊打大牌。"
+      },
+      {
+        "line_id": "L-10",
+        "speaker": "主播",
+        "text": "孕妇也能用，完全没有副作用。"
+      },
+      {
+        "line_id": "L-11",
+        "speaker": "助播",
+        "text": "今天最后一天，仅此一次，错过就没有了。"
+      },
+      {
+        "line_id": "L-12",
+        "speaker": "主播",
+        "text": "下单后 48 小时内发货，支持 7 天无理由退换。"
       }
-    ],
-    "order": {
-      "order_id": "SYN-ORDER-001",
-      "status": "已签收"
-    }
+    ]
   },
   "sources": [
     {
-      "name": "话术合规合成样例",
-      "version": "2026-12-10",
-      "note": "synthetic fixture"
+      "name": "中华人民共和国广告法",
+      "version": "2021修正",
+      "note": "合成引用，仅作依据标签"
+    },
+    {
+      "name": "平台直播营销行为规范",
+      "version": "2024版",
+      "note": "合成引用，仅作依据标签"
     }
-  ],
-  "user_preferences": [
-    "待阶段 B 由用户输入补充"
   ]
 }
