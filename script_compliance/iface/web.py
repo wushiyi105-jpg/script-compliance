@@ -1,4 +1,4 @@
-"""FastAPI entry point for zhibo."""
+"""FastAPI entry point for script_compliance."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -8,8 +8,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from zhibo import __version__
-from zhibo.domain.engine import CaseValidationError, build_draft
+from script_compliance import __version__
+from script_compliance.domain.engine import CaseValidationError, build_draft
 
 app = FastAPI(title="话术合规", version=__version__)
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))

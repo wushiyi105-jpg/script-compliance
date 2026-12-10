@@ -20,8 +20,8 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m zhibo intake --input examples/zhibo-case.json --out draft.json
-uvicorn zhibo.iface.web:app --reload
+python -m script_compliance intake --input examples/script-compliance-case.json --out draft.json
+uvicorn script_compliance.iface.web:app --reload
 ```
 
 ## Author
