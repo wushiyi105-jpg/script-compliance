@@ -17,8 +17,8 @@
 
 ## 关键证据
 
-- 代理合成：`SC-04CC589267D6`，2 步 1 工具，18 项门禁全过，`final_sha256` `04cc589267d69d766dce365fcdf6a854d2dfdb5f567077e99d29f0d33f55499e`。
-- 截图合成：`SC-750B4457D76C`，工作台 `run` 生成；与代理编号不同是 store 的 `(case_id,input_sha256)` upsert 行为，不是证据矛盾。
+- 代理合成：CI 证据 `SC-750B4457D76C`，2 步 1 工具，18 项门禁全过，`final_sha256` `750b4457d76c06417949ef57995516d2f029e8dbfc8df3e724d475ead655fe36`；本地冒烟因规划理由文字不同得到 `SC-04CC589267D6`，两者同为 2 步 1 工具、18 项门禁，不把不同编号混用。
+- 截图合成：`SC-750B4457D76C`，工作台 `run` 生成，与 CI 证据同编号。
 - 篡改观测 `counts.hits=99` 后确认被 `PlanError: tool observation content mismatch` 拒绝。
 - 7 页与 4 个静态文件均 200；BYOK 返回 `••••9999` 且响应不含原始 Key。
 
