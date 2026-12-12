@@ -9,9 +9,10 @@ This repository is an independent project in batch `next40-20261210`, not a gene
 
 ## Stage
 
-Stage B is complete: blacklist facts, rewrite-required and delete-required decisions, runtime model
-call, 18 gate checks across seven families, SQLite persistence, confirmation with digest check, a
-CLI/Web workbench and same-SHA synthetic HTTP evidence. Real-model rewrite quality is not claimed.
+Stage C is complete: seven read-only evidence tools, tool-or-final planning (max 5 steps,
+at least one successful tool before final), confirmation-time replay of every observation
+content and SHA, BYOK local settings, seven UI pages, nine desktop/mobile screenshots and an
+85/100 self-check. Real-model rewrite quality is not claimed.
 
 ## Core model task
 

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Model assistant</div>
+    <h1>模型先查证据，再逐行改写</h1>
+    <p class="muted">规划器每一步只能做一个决定：调用一个只读工具，或当证据足够时输出 final。最多 5 步。</p>
+  </div>
+  <span class="pill">tool-or-final</span>
+</div>
+
+<section class="grid two">
+  <article class="card accent">
+    <h2>七个只读工具</h2>
+    <div class="stack">
+      <div class="action"><b>compliance_overview</b><p>直播间、商品、政策、台词/命中/违规计数与类别严重度分布。</p></div>
+      <div class="action"><b>line_detail</b><p>按 L 编号读取原句、说话人、命中编号、命中词、严重度、处置与数字。</p></div>
+      <div class="action"><b>rule_detail</b><p>按依据标签读取类别、严重度、处置、规则号与命中词清单。</p></div>
+      <div class="action"><b>hit_detail</b><p>按 H 编号读取位置、命中词、类别、严重度、处置与所属行。</p></div>
+      <div class="action"><b>severity_detail</b><p>按高风险/禁播读取命中的台词、命中词、依据与处置。</p></div>
+      <div class="action"><b>category_detail</b><p>按六类类别读取命中的台词、命中词、严重度与依据。</p></div>
+      <div class="action"><b>source_lookup</b><p>按 S 序号读取来源名称与版本。</p></div>
+    </div>
+  </article>
+  <article class="card">
+    <h2>一次真实的规划形状</h2>
+    <div class="trace">
+      <ol>
+        <li><b>compliance_overview</b>：先确认总命中、禁播数和类别分布。</li>
+        <li><b>line_detail</b>：核对最严重的禁播句与改写要求。</li>
+        <li><b>category_detail</b>：确认极限词与价格误导的集中位置。</li>
+        <li><b>final</b>：输出逐行结论、合规改写与核对清单。</li>
+      </ol>
+    </div>
+    <p class="muted" style="margin-top:16px">工具观测都带 SHA-256；确认时逐工具重算，内容或摘要不符就拒绝确认。参数错误会记录失败步骤，但 final 前仍必须至少有一次成功观测。</p>
+  </article>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>模型不能做什么</h2>
+  <ul class="checklist">
+    <li>不能改命中词、位置、严重度、处置或依据，也不能新增、删除或合并台词行。</li>
+    <li>不能跳过 final 前的证据读取，不能凭记忆直接输出对照稿。</li>
+    <li>不能换拼音、谐音、加空格、拆字，也不能声称平台已审核或官方认可。</li>
+    <li>不能丢失原句价格与规格数字，不能新增原句没有的数字。</li>
+  </ul>
+</section>
+{% endblock %}

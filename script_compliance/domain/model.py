@@ -51,6 +51,40 @@ findings 必须恰好覆盖全部台词行；rewrites 必须恰好覆盖需要�
 checklist 必须覆盖本次命中的全部依据标签。"""
 
 
+PLANNER_SYSTEM = """你是电商直播话术的合规改写规划器。
+必须遵循 tool-or-final 协议，每次只输出一个 JSON 对象。
+允许两种动作，键集必须精确匹配：
+1. 查证据：{"action":"tool","tool":"工具名","args":{...},"reason":"为什么现在查它"}
+2. 收口：{"action":"final","output":{四个正式键},"reason":"为什么证据已足够"}
+
+规则：
+- 最多 5 步；final 之前必须至少成功调用一个只读工具，不能凭记忆直接收口。
+- 工具只读，返回黑名单命中、台词原文、规则、严重度、类别与来源；不得要求修改或删除这些事实。
+- final 的 output 必须与直接改写任务同一 schema，且只能基于工具实际返回的证据。
+- 不得提供换拼音、谐音、加空格、拆字等规避审核的做法。
+- 只输出 JSON，不要 Markdown 代码块，不要解释文本。
+
+final output 固定四键：
+{
+  "summary": "80-500 字综述：本批合规面、最严重的几类、改写口径",
+  "findings": [
+    {"line_id": "L-01", "hit_ids": ["H-01-1"], "verdict": "违规|通过",
+     "severity": "高风险|禁播", "action": "改写|删除|无需改写",
+     "note": "20-160 字判断说明，引用该行证据"}
+  ],
+  "rewrites": [
+    {"line_id": "L-02", "original": "原句", "revised": "合规改写；删除行留空字符串",
+     "removed_terms": ["命中的词"], "rule_refs": ["依据标签"]}
+  ],
+  "checklist": [
+    {"rule_ref": "依据标签", "statement": "20-120 字可执行提示"}
+  ]
+}
+findings 必须恰好覆盖全部台词行；rewrites 必须恰好覆盖需要改写或删除的行；
+checklist 必须覆盖本次命中的全部依据标签。"""
+
+
+
 class ModelError(RuntimeError):
     """Base class for explicit model failures."""
 
@@ -227,3 +261,90 @@ def call_model(
         },
     )
     return parse_output(_extract_content(body)), 1
+
+
+def _json_object(text: str) -> dict[str, Any]:
+    body = _strip_fence(text)
+    try:
+        data = json.loads(body)
+    except json.JSONDecodeError as exc:
+        raise ModelOutputError(f"模型输出不是合法 JSON：{exc.msg}") from exc
+    if not isinstance(data, dict):
+        raise ModelOutputError("模型输出必须是 JSON 对象")
+    return data
+
+
+def chat_json(
+    messages: list[dict[str, str]],
+    config: ModelConfig | None = None,
+    transport: Transport | None = None,
+) -> dict[str, Any]:
+    """One model decision; no hidden retries."""
+    cfg = config or config_from_env()
+    client = transport or HttpTransport(cfg.timeout)
+    headers = {"Content-Type": "application/json"}
+    if cfg.api_key:
+        headers["Authorization"] = f"Bearer {cfg.api_key}"
+    body = client.post(
+        f"{cfg.base_url}/chat/completions",
+        headers,
+        {"model": cfg.model, "temperature": 0, "messages": messages},
+    )
+    return _json_object(_extract_content(body))
+
+
+def planner_messages(
+    case: dict[str, Any],
+    facts: dict[str, Any],
+    state: dict[str, Any],
+    trace: list[dict[str, Any]],
+) -> list[dict[str, str]]:
+    history = [
+        {
+            "step": item.get("step"),
+            "action": item.get("action"),
+            "tool": item.get("tool"),
+            "args": item.get("args"),
+            "reason": item.get("reason"),
+            "ok": item.get("ok"),
+            "observation": item.get("observation"),
+            "observation_sha256": item.get("observation_sha256"),
+            "error": item.get("error"),
+        }
+        for item in trace
+        if item.get("action") == "tool"
+    ]
+    payload = {
+        "case_id": case["case_id"],
+        "context": case["context"],
+        "step": state["step"],
+        "tools": state["tools"],
+        "facts": model_facts(facts),
+        "previous_steps": history,
+    }
+    return [
+        {"role": "system", "content": PLANNER_SYSTEM},
+        {
+            "role": "user",
+            "content": (
+                "以下为唯一证据。请决定下一步：查一个工具，或证据足够时输出 final。\n"
+                + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+            ),
+        },
+    ]
+
+
+def probe_model(
+    config: ModelConfig | None = None,
+    transport: Transport | None = None,
+) -> dict[str, Any]:
+    cfg = config or config_from_env()
+    data = chat_json(
+        [{"role": "user", "content": "只输出一个 JSON 对象：{\"ok\": true}"}],
+        config=cfg,
+        transport=transport,
+    )
+    if data.get("ok") is not True:
+        raise ModelOutputError("探测响应缺少 ok=true")
+    return {"status": "ok", "model": cfg.model, "base_url": cfg.base_url}
+

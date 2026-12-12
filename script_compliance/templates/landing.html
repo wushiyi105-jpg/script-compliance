@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="eyebrow">Script compliance · 先扫黑名单，再改写</div>
+  <h1>别让一句“全网最低价”<br>把整场直播拖进审核。</h1>
+  <p class="lead">
+    程序先逐行扫出极限词、医疗宣称、绝对承诺、价格误导、私下交易与贬低竞品，标出位置、严重度、处置和依据。
+    模型只做三件程序做不到的事：逐行判断、在命中证据内改写、写主播可执行的合规核对清单。
+  </p>
+  <div class="actions">
+    <a class="button primary" href="/workbench">打开工作台</a>
+    <a class="button ghost" href="/method">看复核规则</a>
+  </div>
+  <div class="stats">
+    <div><strong>7</strong><span>只读证据工具</span></div>
+    <div><strong>5</strong><span>步 tool-or-final 上限</span></div>
+    <div><strong>18</strong><span>项门禁逐条校验</span></div>
+    <div><strong>7</strong><span>页可访问界面</span></div>
+  </div>
+</section>
+
+<section class="grid two">
+  <article class="card accent">
+    <span class="kicker">不是让模型自由发挥</span>
+    <h2>命中与处置由程序锁死</h2>
+    <p>命中词、位置、类别、严重度、处置与依据都由程序算定；模型不能把禁播行判成通过，也不能把必删行改成改写。写错一个字段，18 项门禁会逐条指出行号。</p>
+  </article>
+  <article class="card">
+    <span class="kicker">不是只给一句建议</span>
+    <h2>产出是一整份对照稿</h2>
+    <p>每句话都有原句、命中证据、合规改写与复核说明，另附按依据组织的核对清单。确认时重放全部工具观测并重跑门禁，防止定稿前被悄悄改词。</p>
+  </article>
+</section>
+
+<section class="flow">
+  <h2>四步得到可复核的对照稿</h2>
+  <div class="step"><b>01</b><div><h3>校验输入并扫黑名单</h3><p>逐行扫描六类规则，最长匹配去重叠，算出每句结论、最高严重度与必改必删。</p></div></div>
+  <div class="step"><b>02</b><div><h3>模型先查证据</h3><p>最多 5 步，每步只查一个只读工具；final 前必须至少成功读一次证据。</p></div></div>
+  <div class="step"><b>03</b><div><h3>18 项门禁复核</h3><p>覆盖键集、逐行覆盖、结论与处置、命中可回溯、数字保留、改写复扫和规避审核表述。</p></div></div>
+  <div class="step"><b>04</b><div><h3>确认与导出</h3><p>确认时重放全部工具观测、重跑门禁并校验摘要；对照稿可检索、改写、导出 Markdown。</p></div></div>
+</section>
+{% endblock %}

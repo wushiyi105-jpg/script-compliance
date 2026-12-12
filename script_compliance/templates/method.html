@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Method</div>
+    <h1>先由黑名单定结论，再让模型在证据内改写</h1>
+    <p class="muted">这一页回答一个问题：为什么同一句台词，换一个模型也不该换掉命中位置、严重度、处置和依据。</p>
+  </div>
+</div>
+
+<section class="grid two">
+  <article class="card">
+    <h2>硬事实怎么算</h2>
+    <ul class="checklist">
+      <li>六类规则：极限词、医疗宣称、绝对化承诺、价格误导、私下交易、贬低竞品。</li>
+      <li>逐行 NFKC 归一化后扫描；同一下标取最长命中，重叠候选全部丢弃。</li>
+      <li>每条命中带命中编号、词、规则号、类别、严重度、处置、依据与起止位置。</li>
+      <li>一行取最高严重度；有“删除”处置即必删，否则有命中去改写，无命中即通过。</li>
+      <li>合规率按通过行数占全部台词行计算，汇总按类别与严重度分别计数。</li>
+    </ul>
+  </article>
+  <article class="card">
+    <h2>模型只拿这些自由度</h2>
+    <ul class="checklist">
+      <li>逐行写 20–160 字复核说明，必须引用本行命中证据。</li>
+      <li>在命中的词与依据范围内改写；必删行留空字符串，不得保留原句。</li>
+      <li>改写保留原句全部阿拉伯数字，不得新增原句没有的数字。</li>
+      <li>按命中依据写 20–120 字可执行核对提示，覆盖本次全部依据。</li>
+    </ul>
+  </article>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>18 项门禁</h2>
+  <div class="gate-grid">
+    <div><b>G1 ×7</b><span>长度、类型、键集、字段枚举</span></div>
+    <div><b>G2 ×3</b><span>逐行覆盖、必改必删覆盖、依据覆盖</span></div>
+    <div><b>G3 ×1</b><span>结论、严重度、处置与程序一致</span></div>
+    <div><b>G4 ×4</b><span>命中编号、删改词限本行、数字可回溯与保留</span></div>
+    <div><b>G5 ×1</b><span>改写复扫黑名单必须干净</span></div>
+    <div><b>G6 ×1</b><span>行号与依据必须可解析</span></div>
+    <div><b>G7 ×1</b><span>拦截规避审核与虚假背书</span></div>
+    <div><b>PLAN</b><span>final 前至少一次成功工具</span></div>
+  </div>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>为什么不是直接让模型润色</h2>
+  <p>直接让模型润色，它可能把“根治”改成“治好”，把禁播行判成通过，也可能为了顺口丢掉价格数字。这里先把命中、位置、严重度和处置算死，模型只能在命中证据内改写；改写稿再用同一套规则复扫，任何残留黑名单词都会让整份对照稿被拒绝。</p>
+</section>
+{% endblock %}

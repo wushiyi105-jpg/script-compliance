@@ -11,14 +11,16 @@ from rich.console import Console
 from rich.table import Table
 
 from script_compliance import __version__
-from script_compliance.domain import store
+from script_compliance.domain import ai_settings, store
 from script_compliance.domain.engine import (
     CaseValidationError,
     GateRejected,
+    PlanError,
     apply_edits,
     build_draft,
     confirm_review,
     load_case,
+    run_agent_review,
     run_review,
 )
 from script_compliance.domain.model import ModelError
@@ -28,7 +30,7 @@ console = Console()
 
 
 def default_db() -> Path:
-    return Path(os.environ.get("SCRIPT_COMPLIANCE_DB") or "build/script-compliance.sqlite3")
+    return store.db_path()
 
 
 @app.command()
@@ -61,6 +63,7 @@ def run(
     out: Annotated[Path | None, typer.Option("--out", "-o", dir_okay=False)] = None,
 ) -> None:
     """Call the runtime model, run seven gate families and persist the sheet."""
+    ai_settings.apply_env()
     try:
         case = load_case(input_path)
         review = run_review(case)
@@ -82,6 +85,41 @@ def run(
     console.print(f"[green]复核 {review['review_id']} 已生成[/green]")
     console.print(
         f"台词 {counts['lines']} 句｜命中 {counts['hits']} 处｜违规 {counts['violating_lines']} 句"
+        f"｜门禁 {len(review['gate']['checks'])} 项全过"
+    )
+
+
+@app.command()
+def agent(
+    input_path: Annotated[Path, typer.Option("--input", "-i", exists=True, dir_okay=False)],
+    db: Annotated[Path | None, typer.Option("--db", dir_okay=False)] = None,
+    out: Annotated[Path | None, typer.Option("--out", "-o", dir_okay=False)] = None,
+) -> None:
+    """Call the runtime planner: read evidence tools first, then emit the gated sheet."""
+    ai_settings.apply_env()
+    try:
+        case = load_case(input_path)
+        review = run_agent_review(case)
+    except CaseValidationError as exc:
+        console.print(f"[red]输入无效：{exc}[/red]")
+        raise typer.Exit(2) from exc
+    except (ModelError, GateRejected, PlanError) as exc:
+        console.print(f"[red]模型失败、规划越界或门禁未通过：{exc}[/red]")
+        raise typer.Exit(3) from exc
+    conn = store.connect(db or default_db())
+    try:
+        store.save_review(conn, review)
+    finally:
+        conn.close()
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(review, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    plan = review["agent_plan"]
+    counts = review["hard_facts"]["counts"]
+    console.print(f"[green]复核 {review['review_id']} 已生成[/green]")
+    console.print(
+        f"台词 {counts['lines']} 句｜命中 {counts['hits']} 处｜违规 {counts['violating_lines']} 句"
+        f"｜{plan['step_count']} 步 {plan['tool_calls']} 工具"
         f"｜门禁 {len(review['gate']['checks'])} 项全过"
     )
 
@@ -189,6 +227,50 @@ def history(
             f"{item['compliance_rate']:.0%}",
         )
     console.print(table)
+
+
+@app.command(name="settings-show")
+def settings_show() -> None:
+    """Show saved model settings; the API key is always masked."""
+    view = ai_settings.settings_view()
+    console.print(f"source={view['source']}")
+    console.print(f"base_url={view['base_url'] or '(empty)'}")
+    console.print(f"model={view['model'] or '(empty)'}")
+    console.print(f"key={view['key_masked'] or '(empty)'}")
+    console.print(f"updated_at={view['updated_at'] or '(empty)'}")
+
+
+@app.command(name="settings-set")
+def settings_set(
+    base_url: Annotated[str, typer.Option("--base-url")],
+    model: Annotated[str, typer.Option("--model")],
+    api_key: Annotated[str | None, typer.Option("--api-key")] = None,
+) -> None:
+    """Persist base url, model and optional API key in local SQLite."""
+    try:
+        view = ai_settings.save_settings(base_url, model, api_key)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(2) from exc
+    console.print(f"[green]已保存：{view['base_url']} {view['model']} {view['key_masked']}[/green]")
+
+
+@app.command(name="settings-clear")
+def settings_clear() -> None:
+    """Clear the stored API key, keeping base url and model."""
+    view = ai_settings.clear_key()
+    console.print(f"[green]已清除密钥；当前 key={view['key_masked'] or '(empty)'}[/green]")
+
+
+@app.command(name="settings-probe")
+def settings_probe() -> None:
+    """Probe the saved model with a minimal JSON request."""
+    try:
+        result = ai_settings.probe_saved()
+    except ModelError as exc:
+        console.print(f"[red]探测失败：{exc}[/red]")
+        raise typer.Exit(3) from exc
+    console.print(f"[green]探测成功：{result}[/green]")
 
 
 @app.command()

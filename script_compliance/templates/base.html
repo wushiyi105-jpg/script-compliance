@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="mark">SC</span> 话术合规</a>
+    <nav>
+      <a href="/workbench">工作台</a>
+      <a href="/method">方法</a>
+      <a href="/assistant">模型助手</a>
+      <a href="/settings">设置</a>
+      <a href="/about">可靠性</a>
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer>
+    <span>原句与合规改写对照稿</span>
+    <span>v{{ version }} · 本地确定性扫黑名单</span>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

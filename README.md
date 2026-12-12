@@ -7,8 +7,9 @@
 
 ## 当前阶段
 
-阶段 B 已完成：黑名单命中、必改/必删判定、模型改写、七类门禁、SQLite 保存、确认定稿、
-CLI/Web 工作台与同 SHA 合成 HTTP 证据均已就位。真实模型效果另行评测，不在本仓声明。
+阶段 C 已完成：在阶段 B 的规则命中与 18 项门禁之上，补 7 个只读证据工具、
+tool-or-final 规划（最多 5 步，final 前必须成功读证）、确认时逐工具重放观测内容与 SHA、
+BYOK 本机设置、7 页 UI、9 张桌面/移动截图与 85 分自检。真实模型效果另行评测，不在本仓声明。
 
 ## 核心模型任务
 
@@ -40,6 +41,23 @@ CLI/Web 工作台与同 SHA 合成 HTTP 证据均已就位。真实模型效果�
 `rewrites`（必改必删行逐条改写，删除行留空）、`checklist`（按依据标签给主播可执行提示）。
 缺配置、超时、非 2xx、非 JSON、缺键/多键一律显式失败，不落正式结果。
 
+## 证据规划（tool-or-final）
+
+模型先做规划，每次只输出一个决定：
+
+- 查证据：`compliance_overview`、`line_detail`、`rule_detail`、`hit_detail`、
+  `severity_detail`、`category_detail`、`source_lookup` 共 7 个只读工具；
+- 收口：输出四键正式结果，直接走同一套 18 项门禁。
+
+最多 5 步，final 前至少成功调用一个工具。每条观测带 SHA-256；确认时逐工具重算并同时比对
+内容与摘要，任一不符拒绝确认。规划轨迹、工具顺序与摘要链写入对照稿并可在详情页查看。
+
+## BYOK 与页面
+
+设置页把地址、模型名与密钥写入本机 SQLite 单行表，密钥加 nonce 封印，响应只回末四位；
+数据库配置优先于环境变量。7 页：`/` 落地、`/workbench` 工作台、`/detail/{id}` 对照稿详情、
+`/method` 方法、`/assistant` 模型助手、`/settings` 设置、`/about` 可靠性。
+
 ## 七类门禁（18 项）
 
 - G1 结构：四键长度、字段集合与类型。
@@ -59,15 +77,19 @@ pip install -e ".[dev]"
 python -m script_compliance intake --input examples/script-compliance-case.json --out draft.json
 export LLM_BASE_URL=http://127.0.0.1:8000/v1 LLM_MODEL=your-model LLM_API_KEY=local
 python -m script_compliance run --input examples/script-compliance-case.json
+python -m script_compliance agent --input examples/script-compliance-case.json
 uvicorn script_compliance.iface.web:app --reload
 ```
 
-CLI：`intake / run / show / export / revise / confirm / history / doctor`；
-`run` 调用模型并过门禁，`revise` 只替换改写稿并重跑门禁，`confirm` 校验摘要后定稿。
+CLI：`intake / run / agent / show / export / revise / confirm / history / doctor / settings-show / settings-set / settings-clear / settings-probe`；
+`agent` 先查证据再出对照稿，`run` 直接四键，`revise` 只替换改写稿并重跑门禁，`confirm` 校验摘要后定稿。
 
-Web：`GET /`、`POST /intake`、`POST /reviews`、`GET /reviews`、`GET /reviews/{id}`、
-`GET /reviews/{id}/card`、`POST /reviews/{id}/edits`、`POST /reviews/{id}/confirm`、
-`GET /sample`、`GET /healthz`。工作台可载入样例、运行复核、逐行改写、重跑门禁、确认定稿。
+Web：`GET /`、`GET /workbench`、`GET /detail/{id}`、`GET /method`、`GET /assistant`、
+`GET /settings`、`GET /about`、`POST /agent/reviews`、`GET /api/settings`、`POST /api/settings`、
+`POST /api/settings/probe`、`POST /api/settings/clear-key`，并保留阶段 B 的
+`POST /intake`、`POST /reviews`、`GET /reviews`、`GET /reviews/{id}`、`GET /reviews/{id}/card`、
+`POST /reviews/{id}/edits`、`POST /reviews/{id}/confirm`、`GET /sample`、`GET /healthz`。
+工作台可载入样例、查证据生成、查看规划轨迹、打开详情、改写、确认定稿。
 
 SQLite 按 `(case_id, input_sha256)` upsert；改写生成新 `SC-` 编号，已确认不可再改写。
 

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">对照稿详情</div>
+    <h1 id="detail-title">加载对照稿中</h1>
+    <p id="detail-sub" class="muted">复核编号 {{ review_id }}</p>
+  </div>
+  <div class="inline">
+    <button id="export-card" class="button ghost">导出 Markdown</button>
+    <button id="confirm-review" class="button primary">确认并锁定</button>
+  </div>
+</div>
+<div id="detail-error" class="error hidden"></div>
+
+<section class="grid summary-grid">
+  <article class="card"><span class="kicker">台词</span><strong id="m-lines">—</strong><p>本场逐行扫描</p></article>
+  <article class="card"><span class="kicker">命中</span><strong id="m-hits">—</strong><p>黑名单命中处</p></article>
+  <article class="card"><span class="kicker">违规句</span><strong id="m-violating">—</strong><p>必改与必删</p></article>
+  <article class="card"><span class="kicker">禁播级</span><strong id="m-blocked">—</strong><p>医疗与私下交易</p></article>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <div class="card-head"><h2>本场结论</h2><span id="detail-badge" class="pill">—</span></div>
+  <div id="summary" class="summary">—</div>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>原句与合规改写对照</h2>
+  <div style="overflow-x:auto">
+    <table class="table" id="comparison-table">
+      <thead><tr><th>行号</th><th>原句</th><th>命中词</th><th>严重度</th><th>处置</th><th>合规改写</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="grid two" style="margin-top:18px">
+  <article class="card">
+    <h2>逐行复核意见</h2>
+    <div id="findings" class="stack"></div>
+  </article>
+  <article class="card">
+    <h2>命中证据明细</h2>
+    <div id="hits" class="stack"></div>
+  </article>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>合规核对清单</h2>
+  <div id="checklist" class="stack"></div>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>证据规划轨迹</h2>
+  <p class="muted">最多 5 步；final 前必须有成功工具。确认时会逐工具重算并比对内容与 SHA。</p>
+  <div id="trace" class="trace"></div>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>核对信息</h2>
+  <dl class="digests" id="digests"></dl>
+</section>
+{% endblock %}
+{% block scripts %}<script>window.REVIEW_ID = {{ review_id | tojson }};</script><script src="/static/detail.js"></script>{% endblock %}

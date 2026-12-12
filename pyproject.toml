@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "script_compliance"
-version = "0.2.0"
+version = "0.4.0"
 description = "话术合规：直播话术黑名单复核与合规改写"
 readme = "README.md"
 requires-python = ">=3.10"
