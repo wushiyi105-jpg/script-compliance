@@ -9,7 +9,7 @@ description = "话术合规：直播话术黑名单复核与合规改写"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "罗之之 · 15071889700" }]
+authors = [{ name = "Seraphina Quinn", email = "MarlysVervaeke@outlook.com" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",

@@ -54,4 +54,4 @@ uvicorn script_compliance.iface.web:app --reload
 
 ## Author
 
-罗之之 · GitHub @wushiyi105-jpg · 15071889700
+Seraphina Quinn · GitHub @wuSeraphina Quinn105-jpg · MarlysVervaeke@outlook.com
