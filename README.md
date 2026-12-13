@@ -114,4 +114,4 @@ tests/          规则、模型、门禁与全流程测试（合成 HTTP，不�
 
 ## 作者
 
-Seraphina Quinn · GitHub @wuSeraphina Quinn105-jpg · MarlysVervaeke@outlook.com
+Seraphina Quinn · GitHub @wushiyi105-jpg · MarlysVervaeke@outlook.com
