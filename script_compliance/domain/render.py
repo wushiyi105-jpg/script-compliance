@@ -37,7 +37,9 @@ def render_sheet(review: dict[str, Any]) -> str:
         f"｜合规率 {counts['compliance_rate']:.0%}"
     )
     if counts["by_category"]:
-        detail = "、".join(f"{name} {count} 处" for name, count in counts["by_category"].items())
+        detail = "、".join(
+            f"{name} {count} 处" for name, count in sorted(counts["by_category"].items())
+        )
         lines.append(f"- 类别分布：{detail}")
     lines.append("")
     if output.get("summary"):
@@ -96,8 +98,14 @@ def render_sheet(review: dict[str, Any]) -> str:
         f"｜门禁 {len((review.get('gate') or {}).get('checks', []))} 项"
     )
     lines.append(
+        f"- 原模型稿：{review.get('original_output_sha256', '')[:12]}｜"
+        f"编辑终稿：{review.get('model_output_sha256', '')[:12]}｜"
+        f"编辑条数：{len(review.get('edit_log') or [])}"
+    )
+    lines.append(
         f"- 摘要：input {review['input_sha256'][:8]} / facts {review['hard_facts_sha256'][:8]} / "
-        f"model {review['model_output_sha256'][:8]} / final {review['final_sha256'][:8]}"
+        f"original {review.get('original_output_sha256', '')[:8]} / "
+        f"output {review['model_output_sha256'][:8]} / final {review['final_sha256'][:8]}"
     )
     lines.append("")
     lines.append(

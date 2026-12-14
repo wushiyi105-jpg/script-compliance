@@ -14,15 +14,15 @@ from script_compliance.domain.model import (
     Transport,
     call_model,
     chat_json,
-    config_from_env,
     planner_messages,
+    resolve_config,
 )
 from script_compliance.domain.plan import (
     PlanError,
     explain_trace,
     plan_summary,
-    replay_tools,
     run_plan,
+    validate_plan,
 )
 from script_compliance.domain.render import render_sheet
 from script_compliance.domain.spec import (
@@ -35,6 +35,16 @@ from script_compliance.domain.spec import (
 )
 
 CST = timezone(timedelta(hours=8))
+DRAFT_KEYS = (
+    "schema_version",
+    "case_id",
+    "title",
+    "artifact_kind",
+    "model_task",
+    "input_sha256",
+    "hard_fact_summary",
+    "source_refs",
+)
 
 
 def now_text() -> str:
@@ -54,6 +64,7 @@ def build_draft(case: dict[str, Any]) -> dict[str, Any]:
     return {
         "schema_version": "0.2",
         "case_id": case["case_id"].strip(),
+        "title": case["title"].strip(),
         "status": "model_pending",
         "stage": "bootstrap",
         "artifact_kind": ARTIFACT_KIND,
@@ -78,56 +89,91 @@ def build_draft(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _model_meta_for_final(meta: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "model": str(meta.get("model", "")),
+        "http_requests": int(meta.get("http_requests", 0)),
+        "temperature": meta.get("temperature", 0),
+    }
+
+
+def _final_sha(review: dict[str, Any]) -> str:
+    return _digest(
+        {
+            "input": review["input_sha256"],
+            "facts": review["hard_facts_sha256"],
+            "original": review["original_output_sha256"],
+            "output": review["model_output_sha256"],
+            "plan": review.get("plan_sha256", ""),
+            "edited": bool(review.get("edited")),
+            "gate": bool(review["gate"]["passed"]),
+            "stage": review["stage"],
+            "model_meta": _model_meta_for_final(review.get("model_meta") or {}),
+        }
+    )
+
+
 def _assemble(
     case: dict[str, Any],
     facts: dict[str, Any],
     output: dict[str, Any],
     report: dict[str, Any],
-    edited: bool,
+    *,
+    stage: str,
     plan: dict[str, Any] | None = None,
+    model_meta: dict[str, Any] | None = None,
+    original_output: dict[str, Any] | None = None,
+    model_output: dict[str, Any] | None = None,
+    edited: bool = False,
+    edit_log: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    input_sha = canonical_digest(case)
-    facts_sha = _digest(facts)
-    model_sha = _digest(output)
+    if stage not in {"B", "C"}:
+        raise ValueError("stage 必须是 B 或 C")
+    if stage == "B" and plan is not None:
+        raise ValueError("B 阶段不允许证据规划，直接四键生成")
+    if stage == "C" and plan is None:
+        raise ValueError("C 阶段必须携带证据规划")
+    draft = build_draft(case)
+    original = copy.deepcopy(output if original_output is None else original_output)
+    current = copy.deepcopy(output if model_output is None else model_output)
+    original_sha = _digest(original)
+    current_sha = _digest(current)
     plan_sha = _digest(plan) if plan is not None else ""
-    final_sha = _digest(
-        {
-            "input": input_sha,
-            "facts": facts_sha,
-            "output": model_sha,
-            "plan": plan_sha,
-            "edited": edited,
-            "gate": report["passed"],
-        }
-    )
-    review = {
-        "schema_version": "0.2",
-        "review_id": f"SC-{final_sha[:12].upper()}",
-        "case_id": case["case_id"].strip(),
-        "title": case["title"].strip(),
+    meta = copy.deepcopy(model_meta or {})
+    review: dict[str, Any] = {
+        "schema_version": draft["schema_version"],
+        "case_id": draft["case_id"],
+        "title": draft["title"],
         "status": "validated",
-        "stage": "C",
+        "stage": stage,
         "artifact_kind": ARTIFACT_KIND,
         "model_task": MODEL_TASK,
-        "input_sha256": input_sha,
-        "hard_facts_sha256": facts_sha,
-        "model_output_sha256": model_sha,
+        "input_sha256": draft["input_sha256"],
+        "hard_facts_sha256": _digest(facts),
+        "original_output_sha256": original_sha,
+        "model_output_sha256": current_sha,
+        "edited_output_sha256": current_sha if edited else "",
         "plan_sha256": plan_sha,
-        "final_sha256": final_sha,
+        "final_sha256": "",
         "edited": edited,
         "created_at": now_text(),
-        "source_refs": [
-            {"name": item["name"].strip(), "version": item["version"].strip()}
-            for item in case["sources"]
-        ],
-        "hard_facts": facts,
-        "model_output": output,
-        "agent_plan": plan,
-        "gate": report,
+        "source_refs": draft["source_refs"],
+        "hard_fact_summary": draft["hard_fact_summary"],
+        "case": copy.deepcopy(case),
+        "hard_facts": copy.deepcopy(facts),
+        "original_output": original,
+        "model_output": current,
+        "edit_log": copy.deepcopy(edit_log or []),
+        "agent_plan": copy.deepcopy(plan),
+        "gate": copy.deepcopy(report),
+        "model_meta": meta,
     }
+    if meta:
+        review["model_meta_sha256"] = _digest(meta)
+    review["final_sha256"] = _final_sha(review)
+    review["review_id"] = f"SC-{review['final_sha256'][:12].upper()}"
     review["comparison_markdown"] = render_sheet(review)
     return review
-
 
 
 def run_review(
@@ -137,18 +183,17 @@ def run_review(
 ) -> dict[str, Any]:
     validate_case(case)
     facts = build_facts(case)
-    cfg = config if config is not None else config_from_env()
+    cfg = config if config is not None else resolve_config()
     output, requests = call_model(case, facts, config=cfg, transport=transport)
     report = check_output(output, facts)
     require_pass(report)
-    review = _assemble(case, facts, output, report, edited=False)
-    review["model_meta"] = {
+    meta = {
         "base_url": cfg.base_url,
         "model": cfg.model,
         "http_requests": requests,
         "temperature": 0,
     }
-    return review
+    return _assemble(case, facts, output, report, stage="B", model_meta=meta)
 
 
 def planner_decider(
@@ -158,7 +203,7 @@ def planner_decider(
     transport: Transport | None = None,
 ) -> tuple[Any, dict[str, int]]:
     """Return a tool-or-final callback and a mutable request counter."""
-    cfg = config if config is not None else config_from_env()
+    cfg = config if config is not None else resolve_config()
     counters = {"requests": 0}
 
     def decide(state: dict[str, Any], trace: list[dict[str, Any]]) -> dict[str, Any]:
@@ -180,9 +225,11 @@ def run_agent_review(
     """Tool-or-final agent run: evidence tools first, then the gated final sheet."""
     validate_case(case)
     facts = build_facts(case)
-    cfg = config if config is not None else config_from_env()
+    source_refs = build_draft(case)["source_refs"]
+    cfg = config if config is not None else resolve_config()
     decide, counters = planner_decider(case, facts, config=cfg, transport=transport)
-    output, trace = run_plan(facts, case["sources"], decide)
+    output, trace = run_plan(facts, source_refs, decide)
+    validate_plan(trace, output, facts, source_refs)
     report = check_output(output, facts)
     require_pass(report)
     plan = {
@@ -190,96 +237,186 @@ def run_agent_review(
         "trace": trace,
         "explanation": explain_trace(trace),
     }
-    review = _assemble(case, facts, output, report, edited=False, plan=plan)
-    review["model_meta"] = {
+    meta = {
         "base_url": cfg.base_url,
         "model": cfg.model,
         "http_requests": counters["requests"],
         "temperature": 0,
     }
-    return review
+    return _assemble(case, facts, output, report, stage="C", plan=plan, model_meta=meta)
 
+
+def _normal_rewrites(rewrites: Any) -> list[dict[str, Any]]:
+    if not isinstance(rewrites, list) or not all(isinstance(item, dict) for item in rewrites):
+        raise ValueError("rewrites 必须是对象数组")
+    return [
+        {
+            "line_id": str(item.get("line_id", "")),
+            "original": str(item.get("original", "")),
+            "revised": str(item.get("revised", "")),
+            "removed_terms": [str(value) for value in item.get("removed_terms", [])],
+            "rule_refs": [str(value) for value in item.get("rule_refs", [])],
+        }
+        for item in rewrites
+    ]
 
 
 def apply_edits(
     review: dict[str, Any], rewrites: list[dict[str, Any]] | None = None
 ) -> dict[str, Any]:
-    """Only the compliant rewrites may be edited; findings and evidence stay owned."""
+    """Edit only rewrites; preserve the original model output and record before/after."""
     if review.get("status") == "confirmed":
         raise ValueError("已确认的对照稿不可再改写")
-    output = copy.deepcopy(review["model_output"])
-    if rewrites is not None:
-        if not isinstance(rewrites, list) or not all(isinstance(item, dict) for item in rewrites):
-            raise ValueError("rewrites 必须是对象数组")
-        output["rewrites"] = [
-            {
-                "line_id": str(item.get("line_id", "")),
-                "original": str(item.get("original", "")),
-                "revised": str(item.get("revised", "")),
-                "removed_terms": [str(value) for value in item.get("removed_terms", [])],
-                "rule_refs": [str(value) for value in item.get("rule_refs", [])],
-            }
-            for item in rewrites
-        ]
+    _verify_review(review)
+    if rewrites is None:
+        return review
+    base = copy.deepcopy(review["model_output"])
+    output = copy.deepcopy(base)
+    output["rewrites"] = _normal_rewrites(rewrites)
+    if output == base:
+        return review
     report = check_output(output, review["hard_facts"])
     require_pass(report)
-    edited = {
-        **review,
-        "status": "validated",
-        "edited": True,
-        "model_output": output,
-        "gate": report,
-        "updated_at": now_text(),
-    }
-    model_sha = _digest(output)
-    plan = edited.get("agent_plan")
-    plan_sha = _digest(plan) if plan is not None else ""
-    final_sha = _digest(
+    edit_log = [
         {
-            "input": edited["input_sha256"],
-            "facts": edited["hard_facts_sha256"],
-            "output": model_sha,
-            "plan": plan_sha,
-            "edited": True,
-            "gate": True,
+            "field": "rewrites",
+            "before": copy.deepcopy(base["rewrites"]),
+            "after": copy.deepcopy(output["rewrites"]),
         }
-    )
-    edited["final_sha256"] = final_sha
-    edited["model_output_sha256"] = model_sha
-    edited["plan_sha256"] = plan_sha
-    edited["review_id"] = f"SC-{final_sha[:12].upper()}"
+    ]
+    edited = copy.deepcopy(review)
+    edited["status"] = "validated"
+    edited["edited"] = True
+    edited["model_output"] = output
+    edited["model_output_sha256"] = _digest(output)
+    edited["edited_output_sha256"] = _digest(output)
+    edited["edit_log"] = edit_log
+    edited["gate"] = report
+    edited["updated_at"] = now_text()
+    edited["final_sha256"] = _final_sha(edited)
+    edited["review_id"] = f"SC-{edited['final_sha256'][:12].upper()}"
     edited["comparison_markdown"] = render_sheet(edited)
+    _verify_review(edited)
     return edited
 
 
-def confirm_review(review: dict[str, Any]) -> dict[str, Any]:
-    if review.get("status") == "confirmed":
-        return review
+def _verify_review(review: dict[str, Any]) -> None:
+    """Recompute the entire record from case, original output and edit log."""
+    if not isinstance(review, dict):
+        raise ValueError("复核记录必须是对象")
+    case = review.get("case")
+    if not isinstance(case, dict):
+        raise ValueError("复核记录缺少原始 case，拒绝确认")
+    validate_case(case)
+    draft = build_draft(case)
+    facts = build_facts(case)
+    for key in DRAFT_KEYS:
+        expected = draft[key]
+        actual = review.get(key)
+        if key == "hard_fact_summary":
+            if actual != expected:
+                raise ValueError("硬事实摘要与原始 case 重算结果不一致，拒绝确认")
+        elif actual != expected:
+            raise ValueError(f"{key} 与原始 case 重算结果不一致，拒绝确认")
+    if review.get("hard_facts") != facts:
+        raise ValueError("硬事实正文与原始 case 重算结果不一致，拒绝确认")
+    if review.get("hard_facts_sha256") != _digest(facts):
+        raise ValueError("硬事实摘要与正文不一致，拒绝确认")
+    if review.get("status") not in {"validated", "confirmed"}:
+        raise ValueError("复核状态非法，拒绝确认")
+    stage = review.get("stage")
+    if stage not in {"B", "C"}:
+        raise ValueError("阶段必须是 B 或 C，拒绝确认")
     plan = review.get("agent_plan")
+    if stage == "B" and plan is not None:
+        raise ValueError("B 阶段不允许证据规划，拒绝确认")
+    if stage == "C" and not isinstance(plan, dict):
+        raise ValueError("C 阶段缺少证据规划，拒绝确认")
+
+    original = review.get("original_output")
+    current = review.get("model_output")
+    if not isinstance(original, dict) or not isinstance(current, dict):
+        raise ValueError("复核记录缺少原模型稿或当前稿，拒绝确认")
+    original_sha = _digest(original)
+    current_sha = _digest(current)
+    if review.get("original_output_sha256") != original_sha:
+        raise ValueError("原模型稿摘要不一致，拒绝确认")
+    if review.get("model_output_sha256") != current_sha:
+        raise ValueError("当前稿摘要不一致，拒绝确认")
+    original_gate = check_output(original, facts)
+    require_pass(original_gate)
+    current_gate = check_output(current, facts)
+    require_pass(current_gate)
+
+    edited = bool(review.get("edited"))
+    edit_log = review.get("edit_log")
+    if not edited:
+        if current != original:
+            raise ValueError("未标记编辑但当前稿与原模型稿不同，拒绝确认")
+        if edit_log not in (None, []):
+            raise ValueError("未标记编辑但存在编辑日志，拒绝确认")
+        if review.get("edited_output_sha256") not in (None, ""):
+            raise ValueError("未标记编辑但存在编辑终稿摘要，拒绝确认")
+    else:
+        if not isinstance(edit_log, list) or len(edit_log) != 1:
+            raise ValueError("编辑日志缺失或格式非法，拒绝确认")
+        entry = edit_log[0]
+        if not isinstance(entry, dict) or entry.get("field") != "rewrites":
+            raise ValueError("编辑日志字段非法，拒绝确认")
+        if entry.get("before") != original.get("rewrites"):
+            raise ValueError("编辑日志的 before 与原模型稿不一致，拒绝确认")
+        if entry.get("after") != current.get("rewrites"):
+            raise ValueError("编辑日志的 after 与当前稿不一致，拒绝确认")
+        replayed = copy.deepcopy(original)
+        replayed["rewrites"] = copy.deepcopy(entry["after"])
+        if replayed != current:
+            raise ValueError("编辑日志无法从原模型稿重放为当前稿，拒绝确认")
+        if review.get("edited_output_sha256") != current_sha:
+            raise ValueError("编辑终稿摘要不一致，拒绝确认")
+
+    plan_sha = ""
     if plan is not None:
         trace = plan.get("trace")
         if not isinstance(trace, list):
             raise ValueError("证据规划轨迹缺失，拒绝确认")
-        replay_tools(review["hard_facts"], review["source_refs"], trace)
-    report = check_output(review["model_output"], review["hard_facts"])
-    require_pass(report)
-    plan_sha = _digest(plan) if plan is not None else ""
-    recomputed = _digest(
-        {
-            "input": review["input_sha256"],
-            "facts": review["hard_facts_sha256"],
-            "output": _digest(review["model_output"]),
-            "plan": plan_sha,
-            "edited": bool(review.get("edited")),
-            "gate": bool(review["gate"]["passed"]),
+        validate_plan(trace, original, facts, review["source_refs"])
+        expected_plan = {
+            **plan_summary(trace),
+            "trace": trace,
+            "explanation": explain_trace(trace),
         }
-    )
-    if recomputed != review["final_sha256"]:
+        if plan != expected_plan:
+            raise ValueError("证据规划摘要、解释或轨迹不一致，拒绝确认")
+        plan_sha = _digest(plan)
+    if review.get("plan_sha256") != plan_sha:
+        raise ValueError("证据规划摘要不一致，拒绝确认")
+
+    meta = review.get("model_meta")
+    if not isinstance(meta, dict):
+        raise ValueError("模型调用信息缺失，拒绝确认")
+    if review.get("model_meta_sha256") != _digest(meta):
+        raise ValueError("模型调用信息摘要不一致，拒绝确认")
+    if review.get("gate") != current_gate:
+        raise ValueError("门禁记录与当前稿复算结果不一致，拒绝确认")
+
+    expected_final = _final_sha(review)
+    if review.get("final_sha256") != expected_final:
         raise ValueError("内容摘要与确认记录不一致，拒绝确认")
+    if review.get("review_id") != f"SC-{expected_final[:12].upper()}":
+        raise ValueError("复核编号与 final 摘要不一致，拒绝确认")
+    if review.get("comparison_markdown") != render_sheet(review):
+        raise ValueError("Markdown 与当前复核内容不一致，拒绝确认")
+
+
+def confirm_review(review: dict[str, Any]) -> dict[str, Any]:
+    _verify_review(review)
+    if review.get("status") == "confirmed":
+        return copy.deepcopy(review)
     confirmed = copy.deepcopy(review)
     confirmed["status"] = "confirmed"
     confirmed["confirmed_at"] = now_text()
     confirmed["comparison_markdown"] = render_sheet(confirmed)
+    _verify_review(confirmed)
     return confirmed
 
 
@@ -296,4 +433,3 @@ __all__ = [
     "run_agent_review",
     "run_review",
 ]
-

@@ -106,7 +106,10 @@ def test_store_roundtrip_keeps_latest_version(
         loaded = store.get_review(conn, review["review_id"])
         assert loaded is not None
         assert loaded["final_sha256"] == review["final_sha256"]
-        edited = apply_edits(review, rewrites=review["model_output"]["rewrites"])
+        rewrites = [dict(item) for item in review["model_output"]["rewrites"]]
+        rewrites[0]["revised"] = "今天直播间到手价 69 元，买二送一，库存有限。"
+        edited = apply_edits(review, rewrites=rewrites)
+        assert edited["review_id"] != review["review_id"]
         store.save_review(conn, edited)
         assert store.count_reviews(conn) == 1
         stored = store.get_review(conn, edited["review_id"])

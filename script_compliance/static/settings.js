@@ -10,13 +10,30 @@
   }
 
   function render(view) {
-    $("settings-source").textContent = view.source === "database" ? "本机 SQLite" : "环境变量";
+    const labels = {
+      database: "本机 SQLite",
+      environment: "环境变量",
+      mixed: "环境变量 + SQLite",
+      unset: "未配置",
+    };
+    $("settings-source").textContent = labels[view.source] || view.source;
     $("settings-updated").textContent = view.updated_at || "";
-    $("v-source").textContent = view.source;
+    $("v-source").textContent = labels[view.source] || view.source;
     $("v-base").textContent = view.base_url || "（空）";
     $("v-model").textContent = view.model || "（空）";
     $("v-key").textContent = view.key_masked || "（未配置）";
     $("v-updated").textContent = view.updated_at || "—";
+    const sources = view.sources || {};
+    $("v-field-sources").textContent = [
+      "base=" + (sources.LLM_BASE_URL || "unset"),
+      "model=" + (sources.LLM_MODEL || "unset"),
+      "key=" + (sources.LLM_API_KEY || "unset"),
+      "timeout=" + (sources.LLM_TIMEOUT_SECONDS || "unset"),
+    ].join(" · ");
+    const saved = view.saved || {};
+    $("v-saved").textContent =
+      (saved.base_url || "（空）") + " · " + (saved.model || "（空）") + " · " +
+      (saved.key_masked || "（未保存 Key）");
     $("base-url").value = view.base_url || "";
     $("model-name").value = view.model || "";
   }

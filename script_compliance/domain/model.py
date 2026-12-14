@@ -133,6 +133,13 @@ def config_from_env(env: dict[str, str] | None = None) -> ModelConfig:
     )
 
 
+def resolve_config() -> ModelConfig:
+    """Resolve the live environment/SQLite configuration at call time."""
+    from script_compliance.domain import ai_settings
+
+    return ai_settings.effective_config()
+
+
 class HttpTransport:
     """httpx transport; one attempt, no silent retries."""
 
@@ -246,7 +253,7 @@ def call_model(
     transport: Transport | None = None,
 ) -> tuple[dict[str, Any], int]:
     """Return (parsed_output, http_requests)."""
-    cfg = config or config_from_env()
+    cfg = config or resolve_config()
     client = transport or HttpTransport(cfg.timeout)
     headers = {"Content-Type": "application/json"}
     if cfg.api_key:
@@ -280,7 +287,7 @@ def chat_json(
     transport: Transport | None = None,
 ) -> dict[str, Any]:
     """One model decision; no hidden retries."""
-    cfg = config or config_from_env()
+    cfg = config or resolve_config()
     client = transport or HttpTransport(cfg.timeout)
     headers = {"Content-Type": "application/json"}
     if cfg.api_key:
@@ -338,7 +345,7 @@ def probe_model(
     config: ModelConfig | None = None,
     transport: Transport | None = None,
 ) -> dict[str, Any]:
-    cfg = config or config_from_env()
+    cfg = config or resolve_config()
     data = chat_json(
         [{"role": "user", "content": "只输出一个 JSON 对象：{\"ok\": true}"}],
         config=cfg,

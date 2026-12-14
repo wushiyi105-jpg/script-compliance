@@ -3,6 +3,7 @@
 - 批次：`next40-20261210`
 - 任务 ID：`next40-16-script-compliance-20261210`
 - 当前阶段：C（四能力、7 个只读证据工具、tool-or-final、BYOK、7 页 UI 与 85 分自检）
+- 修复轮次：`SC-R1/R2/R3`（0.4.1）
 - 核心模型任务：依据命中证据改写违规话术并经规则复核
 - 正式产物：原句与合规改写对照稿
 
@@ -20,10 +21,11 @@
 
 - 真实模型调用（OpenAI 兼容 `/chat/completions`，temperature 0，单次请求）与显式失败分支。
 - 7 个只读证据工具与 tool-or-final 规划：最多 5 步，final 前必须成功读证；每条观测带 SHA-256。
-- 确认时逐工具重放观测内容与 SHA，并重跑 18 项门禁、校验 input/facts/output/plan/gate 摘要。
-- BYOK 本机 SQLite 设置：密钥加 nonce 封印、只回末四位、数据库优先于环境变量。
+- 确认时从原始 case 重建 input / hard facts / draft；B 阶段无 plan，C 阶段 plan 必须连续步序、唯一末步 final 绑定原模型稿，并逐工具重放成功/失败观测。
+- 原模型稿与人工编辑终稿分开保存：原稿/终稿双 SHA、before/after 日志、编辑条数与 final 摘要均可追溯。
+- BYOK 本机 SQLite 设置：密钥加 nonce 封印、只回末四位；每次调用实时解析，外部非空环境字段优先，clear 只清保存值。
 - 7 页 UI、9 张桌面/移动截图、CLI 十三命令、SQLite 保存与确认定稿。
-- 合成 HTTP 端点全流程测试与双版本 CI 证据。
+- 合成 HTTP 端点全流程测试、实际 Agent / 双合法 base / 合法编辑 / 失败恢复 / live BYOK 证据、15 文件原始字节 manifest 与双版本 CI。
 
 ## 不具备
 

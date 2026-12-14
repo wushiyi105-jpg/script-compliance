@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 - 2026-12-14
+
+- 修复 SC-R1：持久化原始 `case`，确认时从 case 重建 input / hard facts / draft；B 阶段禁止 plan，C 阶段必须携带 plan。
+- 修复 SC-R1：plan 校验连续步序、成功/失败工具观测重放、唯一末步 final 且绑定原模型稿；确认时校验 plan 摘要、解释、调用信息、final 与 Markdown。
+- 修复 SC-R1：`apply_edits` 保留原模型稿、原稿/终稿双 SHA 与 before/after 日志；确认时从原稿按日志重放并逐字比对终稿，无实际变化不制造新版本。
+- 修复 SC-R2：业务、设置与 probe 每次实时解析 `effective_config`；外部非空环境字段优先，清除 Key 只清 SQLite 保存值，不再复用旧 Bearer。
+- 修复 SC-R3：新增实际 Agent、双合法 base、合法编辑、失败恢复、live BYOK 与 15 文件原始字节 manifest 证据；CI 增加 `test-evidence` artifact。
+- 兼容 0.4.0 阶段 C 能力与 7 页 UI；不改变样例、门禁和业务口径。
+
 ## 0.4.0 - 2026-12-12
 
 - 阶段 C：7 个只读证据工具（总览、台词、规则、命中、严重度、类别、来源）。

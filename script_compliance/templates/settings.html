@@ -30,12 +30,14 @@
     <h2>当前生效值</h2>
     <dl class="digests">
       <dt>来源</dt><dd id="v-source">—</dd>
+      <dt>逐字段来源</dt><dd id="v-field-sources">—</dd>
       <dt>地址</dt><dd id="v-base">—</dd>
       <dt>模型</dt><dd id="v-model">—</dd>
       <dt>密钥</dt><dd id="v-key">—</dd>
+      <dt>SQLite 保存值</dt><dd id="v-saved">—</dd>
       <dt>更新时间</dt><dd id="v-updated">—</dd>
     </dl>
-    <p class="muted" style="margin-top:16px">数据库存在配置时优先于环境变量；没有数据库配置才读 <code>LLM_BASE_URL</code>、<code>LLM_MODEL</code> 与 <code>LLM_API_KEY</code>。保存密钥不会在响应中回显明文。</p>
+    <p class="muted" style="margin-top:16px">每次调用实时解析：外部非空 <code>LLM_BASE_URL</code>、<code>LLM_MODEL</code>、<code>LLM_API_KEY</code> 优先；空字段才回退到 SQLite。清除密钥只清保存值，不删除外部环境变量，也不会继续发送旧 Bearer。</p>
   </article>
 </section>
 {% endblock %}

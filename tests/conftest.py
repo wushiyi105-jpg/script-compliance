@@ -1,4 +1,4 @@
-"""Shared fixtures: a local synthetic model server and the sample case."""
+"""Shared fixtures: local synthetic model servers and the sample case."""
 from __future__ import annotations
 
 import json
@@ -15,7 +15,7 @@ SAMPLE_PATH = ROOT / "examples" / "script-compliance-case.json"
 
 
 class ModelState:
-    """Mutable state of the synthetic model endpoint."""
+    """Mutable state of one synthetic model endpoint."""
 
     def __init__(self) -> None:
         self.content: str = "{}"
@@ -25,6 +25,10 @@ class ModelState:
         self.last_body: dict[str, Any] | None = None
         self.base_url: str = ""
         self.queue: list[str] = []
+        self.bodies: list[dict[str, Any] | None] = []
+        self.authorizations: list[str] = []
+        self.paths: list[str] = []
+        self.exchanges: list[dict[str, Any]] = []
 
     def answer(self, payload: dict[str, Any] | str) -> None:
         if isinstance(payload, str):
@@ -49,22 +53,34 @@ def _handler(state: ModelState) -> type[BaseHTTPRequestHandler]:
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length)
             try:
-                state.last_body = json.loads(raw)
+                body = json.loads(raw)
             except ValueError:
-                state.last_body = None
+                body = None
+            state.last_body = body
+            state.bodies.append(body)
+            state.authorizations.append(self.headers.get("Authorization", ""))
+            state.paths.append(self.path)
             state.requests += 1
             if state.delay:
                 time.sleep(state.delay)
             content = state.queue.pop(0) if state.queue else state.content
-            body = json.dumps(
+            state.exchanges.append(
+                {
+                    "path": self.path,
+                    "authorization": self.headers.get("Authorization", ""),
+                    "body": body,
+                    "response_content": content,
+                }
+            )
+            response = json.dumps(
                 {"choices": [{"message": {"content": content}}]},
                 ensure_ascii=False,
             ).encode("utf-8")
             self.send_response(state.status)
             self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Length", str(len(response)))
             self.end_headers()
-            self.wfile.write(body)
+            self.wfile.write(response)
 
         def log_message(self, *args: Any) -> None:
             return None
@@ -73,18 +89,30 @@ def _handler(state: ModelState) -> type[BaseHTTPRequestHandler]:
 
 
 @pytest.fixture
-def model_server() -> ModelState:
-    state = ModelState()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _handler(state))
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    state.base_url = f"http://127.0.0.1:{server.server_address[1]}/v1"
+def server_factory() -> Any:
+    servers: list[tuple[ThreadingHTTPServer, threading.Thread, ModelState]] = []
+
+    def factory() -> ModelState:
+        state = ModelState()
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _handler(state))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        state.base_url = f"http://127.0.0.1:{server.server_address[1]}/v1"
+        servers.append((server, thread, state))
+        return state
+
     try:
-        yield state
+        yield factory
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=2)
+        for server, thread, _state in servers:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+
+@pytest.fixture
+def model_server(server_factory: Any) -> ModelState:
+    return server_factory()
 
 
 @pytest.fixture
